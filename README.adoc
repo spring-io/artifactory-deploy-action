@@ -78,6 +78,21 @@ steps:
 ----
 
 
+== Release
+
+Create a release branch.
+The release commit should set `version=x.y.z` in `gradle.properties` and change the `image` of the root `action.yaml` from `Dockerfile` to the released image:
+
+[source,yaml]
+----
+image: 'docker://ghcr.io/spring-io/artifactory-deploy-action:vx.y.z'
+----
+
+Tag the release commit `vx.y.z` and push the tag.
+The workflow deploys the artifacts, pushes the image, and creates the GitHub release.
+
+Next development commit on `main`: only bump the version, so `action.yaml` keeps using `Dockerfile`.
+
 
 == License
 

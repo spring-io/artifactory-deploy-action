@@ -1,9 +1,6 @@
 name: Create GitHub Release
 description: 'Create the release on GitHub with a changelog'
 inputs:
-  assets:
-    description: 'Assets to attach to the release'
-    required: true
   milestone:
     description: 'Name of the GitHub milestone for which a release will be created'
     required: true
@@ -23,7 +20,4 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
-      run: |
-        tag=${{ format('v{0}', inputs.milestone) }} && \
-        gh release create $tag --notes-file changelog.md && \
-        gh release upload $tag ${{ inputs.assets }}
+      run: gh release create ${{ format('v{0}', inputs.milestone) }} --notes-file changelog.md
