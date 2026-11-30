@@ -12,9 +12,28 @@ jobs:
     name: 'Build and Publish Release'
     if: ${{ github.repository == 'spring-io/artifactory-deploy-action' }}
     runs-on: 'ubuntu-latest'
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ${{ format('ghcr.io/{0}:{1}', github.repository, github.ref_name) }}
     steps:
       - name: Check out code
         uses: actions/checkout@v7
+      - name: Check action.yaml references image
+        run: |
+          if ! grep -qF "image: 'docker://${IMAGE}'" action.yaml; then
+            echo "action.yaml must reference docker://${IMAGE}"
+            exit 1
+          fi
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - name: Check image doesn't exist
+        run: |
+          if docker buildx imagetools inspect "${IMAGE}" > /dev/null 2>&1; then
+            echo "${IMAGE} already exists"
+            exit 1
+          fi
       - name: Build
         id: build
         uses: ./.github/actions/build
@@ -29,9 +48,14 @@ jobs:
           folder: './maven-repo/'
           signing-key: ${{ secrets.GPG_PRIVATE_KEY }}
           signing-passphrase: ${{ secrets.GPG_PASSPHRASE }}
+      - name: Build and push image
+        run: |
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --tag "${IMAGE}" --push .
       - name: Create GitHub Release
         uses: ./.github/actions/create-github-release
         with:
           milestone: ${{ steps.build.outputs.version }}
           token: ${{ secrets.GH_ACTIONS_REPO_TOKEN }}
-          assets: action/build/libs/action.jar
